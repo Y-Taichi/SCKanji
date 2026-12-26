@@ -1,0 +1,183 @@
+{
+  "description": "Ambiguous / TGH-colliding Japanese Shinjitai characters and Japanese Kokuji / distinct Jōyō Kanji intentionally documented.",
+  "ambiguous_shinjitai": [
+    {
+      "shinjitai": "弁",
+      "kyujitai": [
+        "辨",
+        "辯",
+        "瓣",
+        "弁"
+      ],
+      "sc_candidates": [
+        "辨",
+        "辩",
+        "瓣",
+        "弁"
+      ],
+      "mapped": null,
+      "reason": "日本の新字体「弁」は「辨（辨别）」「辯（辩护/辩论）」「瓣（花瓣/安全瓣）」「弁」の4字を統合しており、文脈なしで単一の簡体字へ一意変換できないため無変換。"
+    },
+    {
+      "shinjitai": "予",
+      "kyujitai": [
+        "豫",
+        "預",
+        "予"
+      ],
+      "sc_candidates": [
+        "预",
+        "豫",
+        "予"
+      ],
+      "mapped": null,
+      "reason": "簡体字（通用規範漢字表 #184）でも「予（给予・予以）」が高頻度で使用されるため、単文字置換すると中国語テキストを破壊する。日本語では「予定→预定」「猶予→犹豫」と複数に対応するため無変換。"
+    },
+    {
+      "shinjitai": "欠",
+      "kyujitai": [
+        "缺",
+        "欠"
+      ],
+      "sc_candidates": [
+        "缺",
+        "欠"
+      ],
+      "mapped": null,
+      "reason": "簡体字（通用規範漢字表 #153）で「欠（欠缺・欠款・哈欠）」が基本字として使用されており、単文字置換すると「欠缺→缺缺」等の誤変換が起きるため無変換。"
+    },
+    {
+      "shinjitai": "缶",
+      "kyujitai": [
+        "罐",
+        "缶"
+      ],
+      "sc_candidates": [
+        "罐",
+        "缶"
+      ],
+      "mapped": null,
+      "reason": "「缶」自体が通用規範漢字表 (#3598) に独立字として存在し、「罐」との1対多関係にあるため単文字では無変換。"
+    },
+    {
+      "shinjitai": "沪",
+      "kyujitai": [
+        "濾"
+      ],
+      "sc_candidates": [
+        "滤",
+        "沪"
+      ],
+      "mapped": null,
+      "reason": "日本の表外略字では「濾」の略字（沪過）として使われることがあるが、簡体字（通用規範漢字表 #869）では「滬（上海の略称：沪深・京沪）」の正式な簡体字であり衝突するため無変換。"
+    },
+    {
+      "shinjitai": "麹",
+      "kyujitai": [
+        "麴"
+      ],
+      "sc_candidates": [
+        "麹",
+        "曲"
+      ],
+      "mapped": null,
+      "reason": "「麹」は2013年通用規範漢字表 (#7748) で正式な規範簡体字として収録されており、そのまま簡体字として通用するため無変換（旧字体「麴」は「曲」へ変換）。"
+    },
+    {
+      "shinjitai": "芸",
+      "kyujitai": [
+        "藝"
+      ],
+      "sc_candidates": [
+        "艺",
+        "芸"
+      ],
+      "mapped": "艺",
+      "reason": "通用規範漢字表 (#3661) に別字「芸（yún、ヘンルーダ）」が存在するが、日本語テキストではほぼ100%「藝（芸術・芸能・園芸）」の新字体として使われるため「艺」へ変換。"
+    },
+    {
+      "shinjitai": "浜",
+      "kyujitai": [
+        "濱"
+      ],
+      "sc_candidates": [
+        "滨",
+        "浜"
+      ],
+      "mapped": "滨",
+      "reason": "通用規範漢字表 (#4655) に呉方言字「浜（bāng、小川）」が存在するが、日本語テキストではほぼ100%「濱（横浜・浜松・海浜）」の新字体として使われるため「滨」へ変換。"
+    }
+  ],
+  "joyo_unchanged_kokuji_and_distinct": [
+    {
+      "kanji": "働",
+      "category": "kokuji",
+      "reason": "国字（対応する簡体字なし）"
+    },
+    {
+      "kanji": "畑",
+      "category": "kokuji",
+      "reason": "国字（対応する簡体字なし）"
+    },
+    {
+      "kanji": "枠",
+      "category": "kokuji",
+      "reason": "国字（旧スクリプトで誤って「框」へ置換されていたが別字のため無変換）"
+    },
+    {
+      "kanji": "峠",
+      "category": "kokuji",
+      "reason": "国字（対応する簡体字なし）"
+    },
+    {
+      "kanji": "込",
+      "category": "kokuji",
+      "reason": "国字（対応する簡体字なし）"
+    },
+    {
+      "kanji": "匂",
+      "category": "kokuji",
+      "reason": "国字（対応する簡体字なし）"
+    },
+    {
+      "kanji": "栃",
+      "category": "kokuji",
+      "reason": "国字（対応する簡体字なし）"
+    },
+    {
+      "kanji": "丼",
+      "category": "jp_specific",
+      "reason": "日本独自用法の漢字（対応する簡体字なし）"
+    },
+    {
+      "kanji": "扱",
+      "category": "jp_specific",
+      "reason": "日本独自用法の漢字（対応する簡体字なし）"
+    },
+    {
+      "kanji": "咲",
+      "category": "jp_specific",
+      "reason": "日本語では「花が咲く」を意味する独立用法（笑へ置換不可）"
+    },
+    {
+      "kanji": "堀",
+      "category": "jp_specific",
+      "reason": "日本語の固有語・地名・人名で使われる独立字（窟へ置換不可）"
+    },
+    {
+      "kanji": "塀",
+      "category": "jp_specific",
+      "reason": "日本独自字形（対応する簡体字なし）"
+    },
+    {
+      "kanji": "捗",
+      "category": "jp_specific",
+      "reason": "日本独自用法の漢字（対応する簡体字なし）"
+    },
+    {
+      "kanji": "雰",
+      "category": "jp_distinct",
+      "reason": "中国語「氛围」は「氛」を用いるが、「雰」は独立した別字のため無変換"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "sckanji",
+  "version": "1.0.0",
+  "description": "Japanese Kanji (Shinjitai & Kyūjitai/Traditional) to Simplified Chinese mapping dataset and UI-safe Tampermonkey userscript.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Y-Taichi/SCKanji.git"
+  },
+  "scripts": {
+    "generate-data": "node scripts/generate-data.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/test.mjs",
+    "check": "node scripts/build.mjs --check && node scripts/test.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
