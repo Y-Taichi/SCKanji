@@ -2,6 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-v1.0.0-brightgreen.svg)](https://github.com/Y-Taichi/SCKanji/releases)
+[![CI](https://github.com/Y-Taichi/SCKanji/actions/workflows/ci.yml/badge.svg)](https://github.com/Y-Taichi/SCKanji/actions/workflows/ci.yml)
 [![Install Userscript](https://img.shields.io/badge/Tampermonkey-Install%20SCKanji-00485B.svg)](https://raw.githubusercontent.com/Y-Taichi/SCKanji/main/SCKanji.user.js)
 
 **日本の漢字（新字体・旧字体・繁体字）を中国語の規範簡体字（Simplified Chinese）へ正確に1対1変換するための、機械検証済み対応表データセットおよび UI 非破壊 Tampermonkey ユーザースクリプトです。**
