@@ -35,8 +35,10 @@ function test(name, fn) {
 
 const jaToSc = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ja-to-sc.json'), 'utf8'));
 const shinjitaiToSc = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'shinjitai-to-sc.json'), 'utf8'));
+const jaPhrases = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ja-phrases-to-sc.json'), 'utf8'));
 const ambiguous = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'ambiguous.json'), 'utf8'));
 const userscriptSource = fs.readFileSync(path.join(ROOT, 'SCKanji.user.js'), 'utf8');
+const proUserscriptSource = fs.readFileSync(path.join(ROOT, 'SCKanji-Pro.user.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 function convert(text, mapObj = jaToSc) {
@@ -105,6 +107,19 @@ test('CSV and TSV files match JSON files 100%', () => {
 
   const shinCsvLines = fs.readFileSync(path.join(ROOT, 'data', 'shinjitai-to-sc.csv'), 'utf8').trim().split(/\r?\n/);
   assert.equal(shinCsvLines.length - 1, Object.keys(shinjitaiToSc).length);
+
+  const phraseTsv = fs
+    .readFileSync(path.join(ROOT, 'data', 'ja-phrases-to-sc.tsv'), 'utf8')
+    .trim()
+    .split(/\r?\n/)
+    .map((l) => l.split('\t'));
+  assert.equal(phraseTsv.length, Object.keys(jaPhrases).length);
+  for (const [k, v] of phraseTsv) {
+    assert.equal(jaPhrases[k], v);
+    for (const ch of v) {
+      assert.equal(jaToSc[ch], undefined, `Phrase target '${v}' contains non-SC char '${ch}'`);
+    }
+  }
 });
 
 // ----------------------------------------------------------------------------
@@ -475,6 +490,299 @@ test('Userscript parses cleanly and completes chunked multi-frame TreeWalker wal
   for (let i = 0; i < 200; i++) {
     assert.equal(texts[i].nodeValue, `东京驿${i}`, `Node ${i} was not converted`);
   }
+});
+
+// ----------------------------------------------------------------------------
+// 4. SCKanji Pro Userscript Tests (Font Safety, Modes, Phrases, Custom Rules)
+// ----------------------------------------------------------------------------
+test('SCKanji-Pro.user.js metadata is valid and never injects global * selector font overrides', () => {
+  new vm.Script(proUserscriptSource, { filename: 'SCKanji-Pro.user.js' });
+  assert.match(proUserscriptSource, /@name\s+SCKanji Pro/);
+  assert.match(proUserscriptSource, new RegExp(`@version\\s+${pkg.version.replace(/\./g, '\\.')}`));
+  assert.match(proUserscriptSource, /@run-at\s+document-idle/);
+  assert.match(
+    proUserscriptSource,
+    /@updateURL\s+https:\/\/raw\.githubusercontent\.com\/Y-Taichi\/SCKanji\/main\/SCKanji-Pro\.user\.js/
+  );
+  assert.ok(!proUserscriptSource.includes('*:not('), 'Must never use global * font override');
+});
+
+test('SCKanji Pro applies UI-safe font prepending, protects icons/code, switches modes/phrases/custom rules, and restores cleanly', () => {
+  const NodeConst = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
+
+  class StyleMock {
+    constructor() {
+      this.props = new Map();
+    }
+    setProperty(k, v, priority = '') {
+      this.props.set(k, { value: v, priority });
+    }
+    getPropertyValue(k) {
+      return this.props.get(k)?.value || '';
+    }
+    getPropertyPriority(k) {
+      return this.props.get(k)?.priority || '';
+    }
+    removeProperty(k) {
+      this.props.delete(k);
+    }
+  }
+
+  class PNode {
+    constructor(t) {
+      this.nodeType = t;
+      this.parentElement = null;
+      this.parentNode = null;
+      this.childNodes = [];
+      this.isConnected = true;
+    }
+    appendChild(c) {
+      c.parentElement = this;
+      c.parentNode = this;
+      this.childNodes.push(c);
+      return c;
+    }
+    removeChild(c) {
+      const idx = this.childNodes.indexOf(c);
+      if (idx !== -1) this.childNodes.splice(idx, 1);
+      c.parentElement = null;
+      c.parentNode = null;
+      return c;
+    }
+  }
+
+  class PText extends PNode {
+    constructor(v) {
+      super(3);
+      this.nodeValue = v;
+    }
+  }
+
+  class PEl extends PNode {
+    constructor(tag, attrs = {}, computedFont = '') {
+      super(1);
+      this.tagName = tag.toUpperCase();
+      this.attrs = { ...attrs };
+      this.id = attrs.id || '';
+      this.className = attrs.class || '';
+      this.isContentEditable = attrs.contenteditable === 'true' || attrs.contenteditable === '';
+      this.style = new StyleMock();
+      this._computedFont = computedFont;
+      this.textContent = '';
+    }
+    getAttribute(k) {
+      return k in this.attrs ? this.attrs[k] : null;
+    }
+    setAttribute(k, v) {
+      this.attrs[k] = String(v);
+    }
+    removeAttribute(k) {
+      delete this.attrs[k];
+    }
+    matchesSingle(sel) {
+      if (sel.startsWith('.')) return this.className.split(/\s+/).includes(sel.slice(1));
+      const m = sel.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
+      if (!m) return false;
+      const [, attr, val] = m;
+      if (!(attr in this.attrs)) return false;
+      return val === undefined ? true : this.attrs[attr] === val;
+    }
+    closest(selectorList) {
+      const selectors = selectorList.split(',').map((s) => s.trim());
+      let cur = this;
+      while (cur) {
+        if (selectors.some((s) => cur.matchesSingle(s))) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+  }
+
+  const html = new PEl('html', { lang: 'ja' });
+  const head = html.appendChild(new PEl('head'));
+  const body = html.appendChild(new PEl('body', {}, 'sans-serif'));
+
+  // GitHub/Tailwind-style system font stack with trailing Emoji & Symbol fallbacks
+  const githubFont =
+    '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"';
+  const p = body.appendChild(new PEl('p', {}, githubFont));
+  const tPhrase = p.appendChild(
+    new PText('予定通り弁護士が東京駅で語学と花弁と欠席と空き缶と沪過を確認し沪深300も見る')
+  );
+
+  // Icon element with Material Symbols font (MUST NOT be touched)
+  const iconEl = body.appendChild(
+    new PEl('span', { class: 'material-symbols-outlined' }, '"Material Symbols Outlined"')
+  );
+  const tIcon = iconEl.appendChild(new PText('home'));
+
+  // Monospace code element (MUST NOT be touched)
+  const codeEl = body.appendChild(new PEl('code', {}, '"JetBrains Mono", monospace'));
+  const tCode = codeEl.appendChild(new PText('const 予定 = "東京駅";'));
+
+  // English-only button (no CJK -> MUST NOT have font-family touched!)
+  const btnEl = body.appendChild(new PEl('button', {}, '"Inter", sans-serif'));
+  const tBtn = btnEl.appendChild(new PText('Sign in'));
+
+  const store = new Map();
+  const menus = new Map();
+  let menuSeq = 1;
+  let nextPromptValue = null;
+
+  const mockDoc = {
+    readyState: 'complete',
+    documentElement: html,
+    head,
+    body,
+    title: '予定表・東京駅',
+    createElement: (tag) => new PEl(tag),
+    getElementById: (id) => {
+      function find(n) {
+        if (n.id === id) return n;
+        for (const c of n.childNodes) {
+          const r = find(c);
+          if (r) return r;
+        }
+        return null;
+      }
+      return find(html);
+    },
+    querySelector: () => null,
+    createTreeWalker(root, whatToShow, filter) {
+      const list = [];
+      function walk(n) {
+        for (const c of n.childNodes) {
+          if (c.nodeType === 1) {
+            if (whatToShow & 1) {
+              const res = filter ? filter.acceptNode(c) : 1;
+              if (res === 2) continue;
+              if (res === 1) list.push(c);
+            }
+            walk(c);
+          } else if (c.nodeType === 3 && (whatToShow & 4)) {
+            if (!filter || filter.acceptNode(c) === 1) list.push(c);
+          }
+        }
+      }
+      walk(root);
+      let i = 0;
+      return { nextNode: () => (i < list.length ? list[i++] : null) };
+    },
+  };
+
+  vm.runInNewContext(proUserscriptSource, {
+    Node: NodeConst,
+    NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
+    document: mockDoc,
+    location: { hostname: 'pro-test.jp' },
+    performance: { now: () => 0 },
+    getComputedStyle: (el) => ({ fontFamily: el._computedFont }),
+    prompt: () => nextPromptValue,
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    requestAnimationFrame: (fn) => fn(),
+    requestIdleCallback: (fn) => fn(),
+    setTimeout: (fn) => fn(),
+    GM_getValue: (k, d) => (store.has(k) ? store.get(k) : d),
+    GM_setValue: (k, v) => store.set(k, v),
+    GM_registerMenuCommand: (label, fn) => {
+      const id = menuSeq++;
+      menus.set(id, { label, fn });
+      return id;
+    },
+    GM_unregisterMenuCommand: (id) => menus.delete(id),
+  });
+
+  const findMenu = (substr) => [...menus.values()].find((m) => m.label.includes(substr));
+
+  // 1. Default mode: Full + Phrase ON + kanji_only font
+  assert.equal(
+    tPhrase.nodeValue,
+    '预定通り辩护士が东京驿で语学と花瓣と缺席と空き罐と滤过を确认し沪深300も见る'
+  );
+  assert.equal(mockDoc.title, '预定表・东京驿');
+
+  // Font check: <p> gets SCKanji_Pro_SC prepended while preserving GitHub's exact font stack!
+  assert.ok(p.style.getPropertyValue('font-family').startsWith('"SCKanji_Pro_SC", -apple-system'));
+  assert.ok(p.style.getPropertyValue('font-family').includes('"Apple Color Emoji"'));
+  const styleEl = mockDoc.getElementById('sckanji-pro-font-style');
+  assert.ok(styleEl && styleEl.textContent.includes('local("MO UDShinGo SC Gb4")'));
+  assert.ok(styleEl.textContent.includes('unicode-range: U+3400-4DBF'));
+
+  // Protected elements MUST remain completely untouched (text AND font-family)
+  assert.equal(tIcon.nodeValue, 'home');
+  assert.equal(iconEl.style.getPropertyValue('font-family'), '');
+  assert.equal(tCode.nodeValue, 'const 予定 = "東京駅";');
+  assert.equal(codeEl.style.getPropertyValue('font-family'), '');
+  assert.equal(tBtn.nodeValue, 'Sign in');
+  assert.equal(btnEl.style.getPropertyValue('font-family'), '');
+
+  // 2. Switch to Shinjitai-only mode (295 chars): 語/東/見 stay unchanged, 駅/確(no:確 is trad)-> 駅->驿, 確認->確認, phrases still ON
+  findMenu('変換モード: 完全版').fn();
+  assert.equal(
+    tPhrase.nodeValue,
+    '预定通り辩护士が東京驿で語学と花瓣と缺席と空き罐と滤过を確認し沪深300も見る'
+  );
+
+  // 3. Turn Phrase mode OFF: 予定/弁護士/花弁/欠席/空き缶/沪過 revert cleanly!
+  findMenu('熟語・文脈変換: ON').fn();
+  assert.equal(
+    tPhrase.nodeValue,
+    '予定通り弁護士が東京驿で語学と花弁と欠席と空き缶と沪過を確認し沪深300も見る'
+  );
+
+  // 4. Switch back to Full mode, exclude '駅', and add custom rule '東京=TOKYO'
+  findMenu('変換モード: 新字体のみ').fn();
+  nextPromptValue = '駅';
+  findMenu('除外文字を設定').fn();
+  assert.ok(tPhrase.nodeValue.includes('东京駅'), `Expected excluded 駅 to stay: ${tPhrase.nodeValue}`);
+
+  nextPromptValue = '東京=TOKYO';
+  findMenu('カスタム変換ルール').fn();
+  assert.ok(tPhrase.nodeValue.includes('TOKYO駅'), `Expected custom rule TOKYO駅: ${tPhrase.nodeValue}`);
+
+  // 5. Cycle font mode: kanji_only -> cjk_all -> lang_zh_cn -> off
+  findMenu('フォント適用: 漢字のみ').fn();
+  assert.ok(mockDoc.getElementById('sckanji-pro-font-style').textContent.includes('U+3000-30FF'));
+
+  findMenu('フォント適用: 日本語全体').fn();
+  assert.equal(mockDoc.getElementById('sckanji-pro-font-style'), null);
+  assert.equal(p.style.getPropertyValue('font-family'), '');
+  assert.equal(html.getAttribute('lang'), 'zh-CN');
+
+  findMenu('フォント適用: lang="zh-CN"').fn();
+  assert.equal(html.getAttribute('lang'), 'ja');
+  assert.equal(p.style.getPropertyValue('font-family'), '');
+
+  // 5b. Switch back to kanji_only and select font preset #2 (Noto Sans SC) + custom font name
+  findMenu('フォント適用: OFF').fn();
+  nextPromptValue = '2';
+  findMenu('フォント指定').fn();
+  assert.ok(mockDoc.getElementById('sckanji-pro-font-style').textContent.includes('local("Noto Sans SC")'));
+
+  nextPromptValue = 'LXGW WenKai, Noto Sans SC';
+  findMenu('フォント指定').fn();
+  assert.ok(mockDoc.getElementById('sckanji-pro-font-style').textContent.includes('local("LXGW WenKai")'));
+
+  // 5c. Reset settings restores defaults cleanly
+  findMenu('設定を初期値にリセット').fn();
+  assert.ok(mockDoc.getElementById('sckanji-pro-font-style').textContent.includes('local("MO UDShinGo SC Gb4")'));
+  assert.equal(
+    tPhrase.nodeValue,
+    '预定通り辩护士が东京驿で语学と花瓣と缺席と空き罐と滤过を确认し沪深300も见る'
+  );
+
+  // 6. Toggle OFF restores original text, title, lang, and inline styles 100%
+  findMenu('SCKanji Pro: ON').fn();
+  assert.equal(
+    tPhrase.nodeValue,
+    '予定通り弁護士が東京駅で語学と花弁と欠席と空き缶と沪過を確認し沪深300も見る'
+  );
+  assert.equal(mockDoc.title, '予定表・東京駅');
+  assert.equal(html.getAttribute('lang'), 'ja');
+  assert.equal(p.style.getPropertyValue('font-family'), '');
 });
 
 console.log(`\nDone: ${passed} tests passed.`);

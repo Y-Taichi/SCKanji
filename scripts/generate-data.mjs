@@ -314,6 +314,171 @@ const EXTRA_KYUJITAI_TO_SC = new Map([
 ]);
 
 /**
+ * High-precision Japanese phrase/context disambiguation table (-> Simplified Chinese).
+ * Focuses on:
+ * - Ambiguous single-char Shinjitai (予, 弁, 欠, 缶, 沪) where context uniquely determines SC
+ * - High-frequency Japanese orthographic compounds (連→联, 車両→车辆, 編集→编辑, 総合→综合, etc.)
+ * Every phrase is verified not to collide with standard Simplified Chinese words.
+ */
+const JA_PHRASES_TO_SC = [
+  // 予 (預→预 / 豫→豫) — avoids colliding with Chinese 予以/给予/赋予
+  ['予定', '预定'],
+  ['予算', '预算'],
+  ['予約', '预约'],
+  ['予防', '预防'],
+  ['予想', '预想'],
+  ['予測', '预测'],
+  ['予報', '预报'],
+  ['予習', '预习'],
+  ['予備', '预备'],
+  ['予告', '预告'],
+  ['予感', '预感'],
+  ['予言', '预言'],
+  ['予兆', '预兆'],
+  ['予後', '预后'],
+  ['予選', '预选'],
+  ['予審', '预审'],
+  ['予科', '预科'],
+  ['予期', '预期'],
+  ['予断', '预断'],
+  ['予知', '预知'],
+  ['予見', '预见'],
+  ['予行', '预行'],
+  ['予熱', '预热'],
+  ['予納', '预纳'],
+  ['予鈴', '预铃'],
+  ['予冷', '预冷'],
+  ['予稿', '预稿'],
+  ['猶予', '犹豫'],
+
+  // 弁 (辯→辩 / 辨→辨 / 瓣→瓣 / 辦→办 / 辮→辫)
+  ['弁護士', '辩护士'],
+  ['弁護', '辩护'],
+  ['弁論', '辩论'],
+  ['弁解', '辩解'],
+  ['弁明', '辩明'],
+  ['弁証', '辩证'],
+  ['弁駁', '辩驳'],
+  ['弁才', '辩才'],
+  ['弁舌', '辩舌'],
+  ['雄弁', '雄辩'],
+  ['詭弁', '诡辩'],
+  ['代弁', '代辩'],
+  ['抗弁', '抗辩'],
+  ['答弁', '答辩'],
+  ['熱弁', '热辩'],
+  ['多弁', '多辩'],
+  ['能弁', '能辩'],
+  ['強弁', '强辩'],
+  ['弁別', '辨别'],
+  ['花弁', '花瓣'],
+  ['安全弁', '安全瓣'],
+  ['弁膜', '瓣膜'],
+  ['心臓弁', '心脏瓣'],
+  ['逆止弁', '逆止瓣'],
+  ['開閉弁', '开闭瓣'],
+  ['電磁弁', '电磁瓣'],
+  ['排気弁', '排气瓣'],
+  ['吸気弁', '吸气瓣'],
+  ['調整弁', '调整瓣'],
+  ['制御弁', '控制瓣'],
+  ['合弁', '合办'],
+  ['買弁', '买办'],
+  ['弁髪', '辫发'],
+  ['弁当', '便当'],
+
+  // 欠 (缺→缺) — avoids colliding with Chinese 欠缺/欠款/亏欠/哈欠
+  ['完全無欠', '完全无缺'],
+  ['不可欠', '不可缺'],
+  ['欠席', '缺席'],
+  ['欠点', '缺点'],
+  ['欠陥', '缺陷'],
+  ['欠乏', '缺乏'],
+  ['欠如', '缺如'],
+  ['欠員', '缺员'],
+  ['欠番', '缺番'],
+  ['欠損', '缺损'],
+  ['欠品', '缺品'],
+  ['欠航', '缺航'],
+  ['欠場', '缺场'],
+  ['欠落', '缺落'],
+  ['欠食', '缺食'],
+  ['欠礼', '缺礼'],
+  ['欠勤', '缺勤'],
+  ['欠測', '缺测'],
+  ['欠配', '缺配'],
+  ['補欠', '补缺'],
+  ['出欠', '出缺'],
+  ['無欠', '无缺'],
+  ['病欠', '病缺'],
+  ['酸欠', '酸缺'],
+  ['金欠', '金缺'],
+  ['間欠', '间歇'],
+
+  // 缶 (罐→罐) — avoids colliding with Chinese 瓦缶/击缶
+  ['缶詰', '罐诘'],
+  ['空き缶', '空き罐'],
+  ['空缶', '空罐'],
+  ['缶切り', '罐切り'],
+  ['製缶', '制罐'],
+  ['缶入り', '罐入り'],
+  ['飲料缶', '饮料罐'],
+  ['アルミ缶', 'アルミ罐'],
+  ['スチール缶', 'スチール罐'],
+  ['ドラム缶', 'ドラム罐'],
+  ['一斗缶', '一斗罐'],
+
+  // 沪 (濾→滤) — avoids colliding with Chinese 沪深/京沪 (Shanghai)
+  ['沪過', '滤过'],
+  ['沪紙', '滤纸'],
+  ['沪液', '滤液'],
+  ['沪布', '滤布'],
+
+  // 連 (聯→联) & unambiguous Japanese orthographic compounds
+  ['国際連盟', '国际联盟'],
+  ['欧州連合', '欧洲联盟'],
+  ['連合', '联合'],
+  ['連盟', '联盟'],
+  ['連邦', '联邦'],
+  ['連絡', '联络'],
+  ['連携', '联携'],
+  ['連想', '联想'],
+  ['連立', '联立'],
+  ['連名', '联名'],
+  ['関連', '关联'],
+  ['車両', '车辆'],
+  ['関数', '函数'],
+  ['総合', '综合'],
+  ['編集', '编辑'],
+  ['障害', '障碍'],
+  ['発酵', '发酵'],
+  ['膨張', '膨胀'],
+  ['輪郭', '轮廓'],
+  ['抽選', '抽签'],
+  ['活発', '活泼'],
+  ['沈殿', '沉淀'],
+  ['浸透', '渗透'],
+  ['浸食', '浸蚀'],
+  ['洗浄', '洗涤'],
+  ['略奪', '掠夺'],
+  ['放棄', '抛弃'],
+  ['広範', '广泛'],
+  ['廃虚', '废墟'],
+  ['収集', '搜集'],
+  ['蒸留', '蒸馏'],
+  ['薫製', '熏制'],
+  ['世論', '舆论'],
+  ['注釈', '注释'],
+  ['脈拍', '脉搏'],
+  ['骨格', '骨骼'],
+  ['雇用', '雇佣'],
+  ['知恵', '智慧'],
+  ['抜粋', '拔萃'],
+  ['転倒', '颠倒'],
+  ['鳥観', '鸟瞰'],
+];
+
+/**
  * Entries in OpenCC TSCharacters.txt to override/skip for high-accuracy SC output:
  * - '吒': already TGH #6531 (used in 哪吒); converting to 咤 corrupts Chinese text.
  * - '薴': OpenCC chains 薴 -> 苧 -> 苎; flatten directly to 苎 for strict idempotence!
@@ -529,6 +694,20 @@ for (const ch of kJoyo.keys()) {
   }
 }
 
+// 5d. Verify JA_PHRASES_TO_SC entries (non-empty, distinct, every target char is valid SC & idempotent)
+const seenPhrases = new Set();
+for (const [src, dst] of JA_PHRASES_TO_SC) {
+  if ([...src].length < 2) errors.push(`Phrase too short: ${src}`);
+  if (src === dst) errors.push(`Self-mapping phrase: ${src}`);
+  if (seenPhrases.has(src)) errors.push(`Duplicate phrase: ${src}`);
+  seenPhrases.add(src);
+  for (const ch of dst) {
+    if (jaToSc.has(ch)) {
+      errors.push(`Phrase target contains non-SC char '${ch}' (should be '${jaToSc.get(ch)}'): ${src} -> ${dst}`);
+    }
+  }
+}
+
 if (errors.length > 0) {
   console.error('VERIFICATION FAILED:\n' + errors.join('\n'));
   process.exit(1);
@@ -660,6 +839,25 @@ fs.writeFileSync(
   'utf8'
 );
 
+// 6h2. data/ja-phrases-to-sc.json & .tsv (sorted longest-first for greedy matching!)
+{
+  const sortedPhrases = [...JA_PHRASES_TO_SC].sort((a, b) => {
+    const lenDiff = [...b[0]].length - [...a[0]].length;
+    if (lenDiff !== 0) return lenDiff;
+    return a[0].localeCompare(b[0]);
+  });
+  fs.writeFileSync(
+    path.join(dataDir, 'ja-phrases-to-sc.json'),
+    JSON.stringify(Object.fromEntries(sortedPhrases), null, 2) + '\n',
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(dataDir, 'ja-phrases-to-sc.tsv'),
+    sortedPhrases.map(([k, v]) => `${k}\t${v}`).join('\n') + '\n',
+    'utf8'
+  );
+}
+
 // 6i. docs/SHINJITAI_TABLE.md (Search-friendly, human-readable Markdown reference)
 {
   const byType = {
@@ -752,4 +950,5 @@ console.log('Successfully generated SCKanji datasets!');
 console.log('  shinjitai-to-sc (active):', sortedShinjitai.length);
 console.log('  shinjitai-reference (all):', sortedRef.length);
 console.log('  ja-to-sc (complete):', sortedJaToSc.length);
+console.log('  ja-phrases-to-sc (phrases):', JA_PHRASES_TO_SC.length);
 console.log('  ja-to-sc breakdown:', originCounts);
